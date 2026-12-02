@@ -5,8 +5,8 @@ Measure React render counts and render budgets in Playwright tests.
 `react-render-budget` gives you small, explicit instrumentation tools for tests:
 
 - `RenderProfiler` records React Profiler commits for a subtree.
-- `withRenderCounter` records component function render calls.
-- `useRenderCounter` records render calls from inside a component, including renders it triggers itself.
+- `useRenderCounter` is the default for counting component function calls, including self-triggered renders.
+- `withRenderCounter` counts wrapper invocations without modifying the wrapped component.
 - Playwright helpers reset, read, diff, measure, and assert render budgets from the browser page.
 
 There is no global React patching, monkey-patching, automatic instrumentation, framework coupling, or hard-coded component naming. Apps only record stats where they explicitly render or wrap these helpers.
@@ -55,15 +55,15 @@ It records committed React Profiler events in an internal browser-page stats sto
 
 A render budget is an upper bound on allowed render work during a measurement window. A measurement window can start after `resetRenderStats(page)`, or it can be defined immutably by comparing snapshots before and after one explicit action.
 
-A budget target is the string key used for profiler stats or component render counts. Profiler budget targets come from `RenderProfiler` ids, and component budget targets come from `withRenderCounter` names.
+A budget target is the string key used for profiler stats or component render counts. Profiler budget targets come from `RenderProfiler` ids, and component budget targets come from names passed to `useRenderCounter` or `withRenderCounter`.
 
 Known targets are registered independently from their activity counts. This lets a budget distinguish a real zero-render result from a target name that was never instrumented.
 
-A **render stats snapshot** is the serializable view of profiler commits and component function-call counts collected during a window. A **budget assertion** compares that snapshot with upper bounds and reports a **budget violation** for each missing target or exceeded metric. A missing target is not an observed zero. Profiler instrumentation records committed work; component render counters can also include calls from abandoned concurrent renders. These are different metrics, not interchangeable names for the same event.
+A **render stats snapshot** is the serializable view of profiler commits and component-target counts collected during a window. A **budget assertion** compares that snapshot with upper bounds and reports a **budget violation** for each missing target or exceeded metric. A missing target is not an observed zero. Profiler instrumentation records committed work; component render counters can also include calls from abandoned concurrent renders. These are different metrics, not interchangeable names for the same event.
 
 ## Component Render Counter
 
-Use `withRenderCounter` when you need exact component function render calls:
+Prefer `useRenderCounter` inside a component when you need to count its function calls. If you cannot modify the component, `withRenderCounter` provides a convenient wrapper-level measurement:
 
 ```tsx
 import { withRenderCounter } from "react-render-budget/react";
@@ -71,20 +71,21 @@ import { withRenderCounter } from "react-render-budget/react";
 const CountedTimelineItem = withRenderCounter(TimelineItem, "TimelineItem");
 ```
 
-It increments the named component render count in the internal browser-page stats store each time the wrapped component function renders.
+It increments the named component render count in the internal browser-page stats store each time the wrapper function runs, not each time the wrapped component function runs.
 
-`RenderProfiler` and `withRenderCounter` measure different things:
+The three instrumentation tools measure different things:
 
 - `RenderProfiler` measures committed subtree renders through React's built-in Profiler.
-- `withRenderCounter` measures component function render calls, including calls that may not map one-to-one to committed subtree updates.
+- `useRenderCounter` counts calls of the instrumented component function.
+- `withRenderCounter` counts wrapper function calls; these may differ from the wrapped component's calls.
 
 Use component render counts for hot spots and diagnosis when subtree-level Profiler stats are too broad.
 
 ### Counting self-triggered renders
 
-`withRenderCounter` counts calls of its wrapper, and the wrapper only runs when the parent renders it. A component that re-renders because of its own state, a context it reads, or an external store re-runs without its wrapper, so those renders are not counted.
+A wrapped component can re-render because of its own state, a context it reads, or an external store without re-running its wrapper. These calls are not counted by `withRenderCounter`. Conversely, the wrapper can run while a memoized child skips rendering.
 
-Call `useRenderCounter` inside the component to count every call of the component function, whatever triggered it:
+Use `useRenderCounter` by default for component render counts. Call it unconditionally inside the component function to count each invocation, regardless of what triggered it:
 
 ```tsx
 import { useRenderCounter } from "react-render-budget/react";
@@ -255,15 +256,15 @@ Profiler stats are stored by profiler budget target id:
 
 Component counts are stored by component budget target name:
 
-- `components[name]`: number of times the wrapped component function rendered.
+- `components[name]`: number of instrumented component function calls (`useRenderCounter`) or wrapper function calls (`withRenderCounter`).
 
-If multiple profilers use the same `id`, or multiple component wrappers use the same name, their stats intentionally aggregate under that shared budget target.
+If multiple profilers use the same `id`, or multiple component counters use the same name, their stats intentionally aggregate under that shared budget target.
 
 ## Caveats
 
 Run authoritative render-budget tests against a production-like build and calibrate budgets in the same environment where they are enforced. Profiler budgets require React's profiling-capable production bundle; a standard production React bundle may omit Profiler callbacks. Development React behavior, including StrictMode double invocation, can distort render counts compared with production builds.
 
-Concurrent rendering can start work that is later abandoned. `RenderProfiler` records committed Profiler events. `withRenderCounter` and `useRenderCounter` record component function calls, including calls that may not commit.
+Concurrent rendering can start work that is later abandoned. `RenderProfiler` records committed Profiler events. `useRenderCounter` records instrumented component function calls, and `withRenderCounter` records wrapper function calls. Both can count calls that may not commit.
 
 Use upper-bound budgets, not exact render counts. Render counts can change across React versions, development modes, and harmless implementation details.
 
