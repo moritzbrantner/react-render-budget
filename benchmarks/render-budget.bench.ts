@@ -2,6 +2,7 @@ import { bench, describe } from "vitest";
 
 import { evaluateRenderBudget } from "../src/core/budget";
 import {
+  incrementComponentRenderCount,
   recordProfilerRender,
   readRenderStatsSnapshot,
   resetBrowserPageStatsStore,
@@ -31,20 +32,35 @@ function createSnapshot(size: number): RenderStatsSnapshot {
   return { profiler, components };
 }
 
-const snapshot = createSnapshot(100);
-const budget: RenderBudget = {
-  profiler: Object.fromEntries(
-    Object.keys(snapshot.profiler).map((id) => [id, { commits: { max: 10 } }]),
-  ),
-  components: Object.fromEntries(
-    Object.keys(snapshot.components).map((id) => [id, { max: 10 }]),
-  ),
-};
-
 describe("render budget evaluation", () => {
-  bench("evaluates a snapshot with 100 profilers and component counters", () => {
-    evaluateRenderBudget(snapshot, budget);
-  });
+  for (const size of [100, 1500]) {
+    const snapshot = createSnapshot(size);
+    const ids = Object.keys(snapshot.profiler);
+    const budget: RenderBudget = {
+      profiler: Object.fromEntries(
+        ids.map((id) => [id, { commits: { max: 10 } }]),
+      ),
+      components: Object.fromEntries(ids.map((id) => [id, { max: 10 }])),
+    };
+    const idle = {
+      profiler: {},
+      components: {},
+      knownTargets: { profiler: ids, components: ids },
+    };
+
+    bench(
+      `evaluates a snapshot with ${size} profilers and component counters`,
+      () => {
+        evaluateRenderBudget(snapshot, budget);
+      },
+    );
+    bench(
+      `evaluates ${size} idle profiler and component targets after reset`,
+      () => {
+        evaluateRenderBudget(idle, budget);
+      },
+    );
+  }
 });
 
 describe("browser-page stats store", () => {
@@ -63,5 +79,21 @@ describe("browser-page stats store", () => {
     }
 
     readRenderStatsSnapshot();
+  });
+
+  const ids = Object.keys(createSnapshot(1500).components);
+  bench("records 1500 distinct profiler and component targets", () => {
+    resetBrowserPageStatsStore();
+    for (const id of ids) {
+      incrementComponentRenderCount(id);
+      recordProfilerRender({
+        id,
+        phase: "mount",
+        actualDuration: 1,
+        baseDuration: 2,
+        startTime: 0,
+        commitTime: 1,
+      });
+    }
   });
 });
