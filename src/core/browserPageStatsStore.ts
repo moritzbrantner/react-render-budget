@@ -75,20 +75,23 @@ export function createEmptyRenderStatsSnapshot(): RenderStatsSnapshot {
   };
 }
 
-export function getBrowserPageStatsStore(): RenderStatsSnapshot | undefined {
+function getActivityStore() {
   if (!hasWindow()) {
     return undefined;
   }
 
   window.__RENDER_STATS__ ??= createEmptyRenderStats();
   window.__COMPONENT_RENDER_COUNTS__ ??= createEmptyComponentRenderCounts();
-  getKnownRenderTargetRegistry();
 
   return {
     profiler: window.__RENDER_STATS__,
     components: window.__COMPONENT_RENDER_COUNTS__,
-    knownTargets: readKnownRenderTargets(),
   };
+}
+
+export function getBrowserPageStatsStore(): RenderStatsSnapshot | undefined {
+  const store = getActivityStore();
+  return store && { ...store, knownTargets: readKnownRenderTargets() };
 }
 
 export function readRenderStatsSnapshot(): RenderStatsSnapshot {
@@ -125,7 +128,7 @@ export function resetBrowserPageStatsStore(): void {
 
 export function recordProfilerRender(event: ProfilerRenderEvent): void {
   registerProfilerTarget(event.id);
-  const store = getBrowserPageStatsStore();
+  const store = getActivityStore();
 
   if (!store) {
     return;
@@ -162,7 +165,7 @@ export function recordProfilerRender(event: ProfilerRenderEvent): void {
 
 export function incrementComponentRenderCount(name: string): void {
   registerComponentTarget(name);
-  const store = getBrowserPageStatsStore();
+  const store = getActivityStore();
 
   if (!store) {
     return;

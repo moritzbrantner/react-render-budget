@@ -313,6 +313,12 @@ npm install
 npm test
 ```
 
+## Measuring instrumentation overhead
+
+Run `npm run bench` to compare recording, active budgets and idle budgets after reset. Add a target count to the size list in `benchmarks/render-budget.bench.ts` to exercise both evaluation cases. Compare results on the same machine and runtime.
+
+Recording updates the named target directly. A snapshot enumerates registered targets. Passing budgets use direct lookups and build a membership set only when checking unobserved targets. Failed budgets also include the available names, so their cost depends on the size of the diagnostics.
+
 ## Publishing Checklist
 
 1. Run tests
