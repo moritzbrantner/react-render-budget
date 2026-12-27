@@ -55,7 +55,10 @@ jobs:
       node_version: lts/*
       bun_version: ""
       install_command: npm ci
-      pre_command: npx playwright install --with-deps chromium
+      # The tests run with the example's own Playwright, which can differ from the root version.
+      pre_command: >-
+        npm --prefix examples/playwright-react ci &&
+        npm --prefix examples/playwright-react exec -- playwright install --with-deps chromium
       e2e_command: npm run test:e2e
       install_playwright: false
       cache_bun: false
