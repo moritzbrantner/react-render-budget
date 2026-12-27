@@ -19,8 +19,27 @@ function normalizeMax(budget: NumericRenderBudget): number {
   return typeof budget === "number" ? budget : budget.max;
 }
 
-function uniqueIds(observedIds: string[], knownIds: string[]): string[] {
-  return [...new Set([...observedIds, ...knownIds])];
+function targetLookup<T>(
+  observed: Record<string, T>,
+  registered: string[] = [],
+) {
+  let known: Set<string> | undefined;
+  let available: string[] | undefined;
+
+  return {
+    get(id: string) {
+      return Object.hasOwn(observed, id) ? observed[id] : undefined;
+    },
+    isRegistered(id: string) {
+      known ??= new Set(registered);
+      return known.has(id);
+    },
+    availableIds() {
+      available ??= [...new Set([...Object.keys(observed), ...registered])];
+      // Each diagnostic exposes a mutable list.
+      return available.slice();
+    },
+  };
 }
 
 function formatAvailable(ids: string[]): string {
@@ -32,18 +51,19 @@ export function evaluateRenderBudget(
   budget: RenderBudget,
 ): RenderBudgetViolation[] {
   const violations: RenderBudgetViolation[] = [];
-  const knownProfilerTargets = snapshot.knownTargets?.profiler ?? [];
-  const knownComponentTargets = snapshot.knownTargets?.components ?? [];
+  const profilers = targetLookup(
+    snapshot.profiler,
+    snapshot.knownTargets?.profiler,
+  );
+  const components = targetLookup(
+    snapshot.components,
+    snapshot.knownTargets?.components,
+  );
 
   for (const [id, profilerBudget] of Object.entries(budget.profiler ?? {})) {
-    const stats = snapshot.profiler[id];
-    const availableIds = uniqueIds(
-      Object.keys(snapshot.profiler),
-      knownProfilerTargets,
-    );
-    const isKnownTarget = stats !== undefined || knownProfilerTargets.includes(id);
-
-    if (!isKnownTarget) {
+    const stats = profilers.get(id);
+    if (stats === undefined && !profilers.isRegistered(id)) {
+      const availableIds = profilers.availableIds();
       violations.push({
         target: "profiler",
         id,
@@ -73,7 +93,7 @@ export function evaluateRenderBudget(
           metric,
           actual,
           max,
-          availableIds,
+          availableIds: profilers.availableIds(),
           message: `Profiler budget target "${id}" metric "${metric}" exceeded budget: actual ${actual}, expected max ${max}.`,
         });
       }
@@ -81,15 +101,9 @@ export function evaluateRenderBudget(
   }
 
   for (const [id, componentBudget] of Object.entries(budget.components ?? {})) {
-    const availableIds = uniqueIds(
-      Object.keys(snapshot.components),
-      knownComponentTargets,
-    );
-    const observed = snapshot.components[id];
-    const isKnownTarget =
-      observed !== undefined || knownComponentTargets.includes(id);
-
-    if (!isKnownTarget) {
+    const observed = components.get(id);
+    if (observed === undefined && !components.isRegistered(id)) {
+      const availableIds = components.availableIds();
       violations.push({
         target: "component",
         id,
@@ -112,7 +126,7 @@ export function evaluateRenderBudget(
         metric: "renders",
         actual,
         max,
-        availableIds,
+        availableIds: components.availableIds(),
         message: `Component budget target "${id}" metric "renders" exceeded budget: actual ${actual}, expected max ${max}.`,
       });
     }
@@ -131,7 +145,9 @@ export function assertRenderBudget(
     return;
   }
 
-  const detail = violations.map((violation) => `- ${violation.message}`).join("\n");
+  const detail = violations
+    .map((violation) => `- ${violation.message}`)
+    .join("\n");
 
   throw new Error(`Render budget failed:\n${detail}`);
 }
