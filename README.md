@@ -13,8 +13,26 @@ There is no global React patching, monkey-patching, automatic instrumentation, f
 
 ## Installation
 
-```sh
-npm install --save-dev react-render-budget
+The package is not on npm. Every push to `main` publishes the built package as a commit on the [`dist/react-render-budget`](https://github.com/moritzbrantner/react-render-budget/tree/dist/react-render-budget) branch. Take a commit from that branch:
+
+```json
+{
+  "devDependencies": {
+    "react-render-budget": "github:moritzbrantner/react-render-budget#<dist-commit-sha>"
+  }
+}
+```
+
+It installs without a build step in npm and Bun, and Playwright can load it in Node. The branch only moves forward, so a pinned commit stays available. A commit from `main` holds only the source, and its imports do not resolve.
+
+Renovate would move the pin to a commit on `main`, so turn off its digest updates for this package:
+
+```json
+{
+  "packageRules": [
+    { "matchPackageNames": ["react-render-budget"], "matchUpdateTypes": ["digest"], "enabled": false }
+  ]
+}
 ```
 
 Install the peer dependencies you use in the consuming project:
@@ -320,11 +338,6 @@ Run `npm run bench` to compare recording, active budgets and idle budgets after 
 
 Recording updates the named target directly. A snapshot enumerates registered targets. Passing budgets use direct lookups and build a membership set only when checking unobserved targets. Failed budgets also include the available names, so their cost depends on the size of the diagnostics.
 
-## Publishing Checklist
+## Publishing
 
-1. Run tests
-2. Run typecheck
-3. Run build
-4. Run npm pack --dry-run
-5. Inspect package contents
-6. Publish with npm publish --access public, or configure trusted publishing
+The `Package distribution` workflow builds and publishes every push to `main`. Pull requests run the same steps without publishing. `npm run dist:git` prepares and checks the commit locally; it needs Bun.
