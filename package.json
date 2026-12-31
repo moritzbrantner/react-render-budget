@@ -48,7 +48,8 @@
     "pages:preview": "vite preview --config pages/vite.config.ts --host 127.0.0.1 --port 4173",
     "pages:typecheck": "npm run pages:data && tsc --noEmit -p pages/tsconfig.json",
     "pack:dry-run": "npm pack --dry-run",
-    "pack:check": "npm run build && npm run pack:dry-run"
+    "pack:check": "npm run build && npm run pack:dry-run",
+    "dist:git": "npm run build && bun scripts/publish-git-dist.ts"
   },
   "peerDependencies": {
     "@playwright/test": ">=1.40.0",
