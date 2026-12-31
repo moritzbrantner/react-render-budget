@@ -23,7 +23,7 @@ The package is not on npm. Every push to `main` publishes the built package as a
 }
 ```
 
-It installs without a build step in npm and Bun, and Playwright can load it in Node. The branch only moves forward, so a pinned commit stays available. A commit from `main` holds only the source, and its imports do not resolve.
+It installs without a build step, and Playwright can load it in Node. Bun takes it as it is. npm 12 refuses Git packages by default, so add `allow-git=root` to the `.npmrc` of your project. The branch only moves forward, so a pinned commit stays available. A commit from `main` holds only the source, and its imports do not resolve.
 
 Renovate would move the pin to a commit on `main`, so turn off its digest updates for this package:
 
